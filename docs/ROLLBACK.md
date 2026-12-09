@@ -62,4 +62,6 @@ bash scripts/smoke-test.sh http://localhost:3000 1.0.0
 
 ### Lição aprendida
 
-O health check só prova que o servidor sobe. Para pegar esse tipo de falha, o smoke test deveria chamar também `/api/tasks` e validar a resposta.
+O health check só prova que o servidor sobe, e o smoke test exercitava a API mas não olhava o que o front-end realmente chama.
+
+**Ação corretiva (A3):** o `scripts/smoke-test.sh` agora lê o `script.js` servido e sonda cada rota `fetch("/...")` que ele usa. Com o defeito da v1.1.1 (`/api/task`) o smoke test falha com `HTTP 404` e o deploy é reprovado antes de ir ao ar. Análise completa no post-mortem do `README.md`.

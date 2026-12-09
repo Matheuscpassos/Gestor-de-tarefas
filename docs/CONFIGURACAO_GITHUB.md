@@ -57,3 +57,23 @@ Implementar o que está descrito em `docs/TAREFA_ABERTA.md`, commitar, dar
 direto na página do repositório. Ele abre o PR de `feature/update-task` para
 `main`, o pipeline de CI roda sozinho, e com 1 aprovação (sua, por exemplo)
 o PR pode ser mergeado.
+
+## 5. Checks de segurança da A3
+
+Os jobs de segurança só aparecem na lista de checks depois de rodarem uma vez (abra um PR primeiro).
+Depois, em **Settings → Branches →** regra da `main` → *Require status checks to pass*, adicione:
+
+- `SAST (CodeQL)`
+- `Segurança — dependências (Trivy)`
+- `Segurança — imagem do contêiner (Trivy)`
+
+Observações:
+
+- **CodeQL já configurado?** Se o job `sast` falhar dizendo que a análise "não pode ser processada porque
+  o default setup está habilitado", desative o setup padrão em **Settings → Advanced Security** (ou
+  *Code security*) → *CodeQL analysis*, porque o workflow já faz a análise.
+- **O CodeQL não reprova o job por achados**, ele os publica em **Security → Code scanning**. Para que um
+  achado bloqueie o merge, crie um ruleset em **Settings → Rules → Rulesets** com a regra
+  *Require code scanning results*.
+- **Demo com o Grafana:** para a stack local puxar a imagem do GHCR sem login, deixe o pacote público em
+  *Packages → gestor-de-tarefas → Package settings → Change visibility*.
