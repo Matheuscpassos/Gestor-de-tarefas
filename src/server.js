@@ -2,9 +2,14 @@ const path = require("path");
 const express = require("express");
 const { createTasksRouter } = require("./routes/tasks");
 const pkg = require("../package.json");
+const { metricsMiddleware, metricsHandler } = require("./metrics");
 
 function createApp(db) {
   const app = express();
+
+  // Observabilidade (A3): precisa vir antes das demais rotas para medir tudo.
+  app.use(metricsMiddleware);
+  app.get("/metrics", metricsHandler);
 
   app.use(express.json());
   app.use(express.static(path.join(__dirname, "public")));

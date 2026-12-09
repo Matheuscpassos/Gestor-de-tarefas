@@ -1,0 +1,8 @@
+global:
+  scrape_interval: 5s
+
+scrape_configs:
+  # "app" é o nome do serviço no docker-compose.yml; 3000 é a porta DENTRO da rede do Compose
+  - job_name: gestor-de-tarefas
+    static_configs:
+      - targets: ["app:3000"]
