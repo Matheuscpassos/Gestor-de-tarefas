@@ -4,6 +4,8 @@ name: CI/CD
 # CD  : em push na main ou em tag vX.Y.Z → publica a imagem no GHCR e faz
 #       deploy automático no ambiente de homologação (staging, simulado)
 # Tag : vX.Y.Z → imagem com versão semântica + GitHub Release
+# A3  : DevSecOps — SAST (CodeQL) e Trivy (dependências + imagem) rodam em
+#       paralelo ao CI; o publish só acontece se TUDO passar
 on:
   push:
     branches: [main]
@@ -74,11 +76,99 @@ jobs:
         run: docker compose down -v
 
   # ------------------------------------------------------------------
+  # DevSecOps (A3) — segurança automatizada (shift-left), em paralelo
+  # ------------------------------------------------------------------
+  sast:
+    name: SAST (CodeQL)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      security-events: write   # publica os achados em Security → Code scanning
+    steps:
+      - name: Baixar código
+        uses: actions/checkout@v4
+
+      - name: Inicializar o CodeQL
+        uses: github/codeql-action/init@v4
+        with:
+          languages: javascript-typescript
+          queries: security-extended
+
+      - name: Análise estática (SAST)
+        uses: github/codeql-action/analyze@v4
+        with:
+          category: "/language:javascript-typescript"
+
+  scan-deps:
+    name: Segurança — dependências (Trivy)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar código
+        uses: actions/checkout@v4
+
+      # Action fixada pelo hash do commit (e não só pela tag): protege a
+      # pipeline contra adulteração de tag em uma dependência de terceiros.
+      - name: Relatório de vulnerabilidades (HIGH e CRITICAL)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          format: table
+          exit-code: "0"
+
+      - name: Gate — reprova com vulnerabilidade CRITICAL ou segredo no código
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,secret
+          severity: CRITICAL
+          ignore-unfixed: true
+          format: table
+          exit-code: "1"
+
+  scan-image:
+    name: Segurança — imagem do contêiner (Trivy)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar código
+        uses: actions/checkout@v4
+
+      - name: Build da imagem (somente para análise, nada é publicado)
+        run: docker build -t gestor-tarefas-scan:ci --build-arg APP_VERSION=scan-${{ github.run_number }} .
+
+      - name: Relatório de vulnerabilidades (HIGH e CRITICAL)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: gestor-tarefas-scan:ci
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          format: table
+          exit-code: "0"
+
+      - name: Gate — reprova se a imagem tiver vulnerabilidade CRITICAL
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: gestor-tarefas-scan:ci
+          scanners: vuln
+          severity: CRITICAL
+          ignore-unfixed: true
+          format: table
+          exit-code: "1"
+
+  # ------------------------------------------------------------------
   # CD (A2) — publica a imagem no GitHub Container Registry
   # ------------------------------------------------------------------
   publish:
     name: Publicar imagem no GHCR
-    needs: [test, docker]
+    needs: [test, docker, sast, scan-deps, scan-image]
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
