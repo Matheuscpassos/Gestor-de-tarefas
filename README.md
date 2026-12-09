@@ -7,7 +7,7 @@ Prof. Danilo Silva).
 |------|------|--------|
 | **A1** (09/09/2026) | Integração Contínua (CI) e Conteinerização Inicial | ✅ entregue |
 | **A2** (04/11/2026) | Infraestrutura como Código (IaC) e Entrega Contínua (CD) | ✅ implementada (este README) |
-| **A3** (09/12/2026) | Pipeline DevSecOps completo e Observabilidade | 🚧 em finalização (veja [Entregas da A3](#entregas-da-a3-marco-3)) |
+| **A3** (09/12/2026) | Pipeline DevSecOps completo e Observabilidade | ✅ entregue (veja [Entregas da A3](#entregas-da-a3-marco-3)) |
 
 ## O que é
 
@@ -143,6 +143,11 @@ publicada). O relatório completo de HIGH e CRITICAL fica sempre visível no log
   `qs` (moderada). Foram corrigidas com `npm audit fix` — só atualizações de *patch*, apenas o
   `package-lock.json` mudou e os testes seguem verdes. Restam 2 avisos **moderados** do `qs` embutido no
   Express, ainda sem versão corrigida: risco aceito e monitorado (abaixo do gate).
+
+- **Achado real na imagem do contêiner:** o `scan-image` (Trivy) reprovou o PR por 2 vulnerabilidades
+  **críticas** no npm embutido na imagem base `node:20-alpine`: `cross-spawn` 7.0.3 (CVE-2026-137199) e
+  `tar` 6.2.1 (CVE-2026-59873). O npm não é usado em execução (o contêiner roda só `node src/app.js`),
+  então o `Dockerfile` passou a removê-lo do estágio final. O gate voltou a ficar verde, sem ser relaxado.
 
 ### Observabilidade e telemetria
 
