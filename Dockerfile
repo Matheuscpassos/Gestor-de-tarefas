@@ -33,6 +33,11 @@ COPY src ./src
 # /data guarda o banco SQLite; é um volume para sobreviver a recriações
 # do contêiner. O dono precisa ser o usuário não-root.
 RUN mkdir -p /data && chown -R node:node /data /app
+
+# Segurança (A3): o npm embutido na imagem base tem CVEs críticas (cross-spawn,
+# tar) e não é usado em produção; a app roda só com "node".
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
+
 USER node
 VOLUME ["/data"]
 
